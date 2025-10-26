@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Images to PDF Converter</title>
+  <!-- jsPDF Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    /* General Styling & White UI */
+    :root {
+      --primary-color: #007bff;
+      --primary-hover-color: #0056b3;
+      --light-gray: #f8f9fa;
+      --medium-gray: #dee2e6;
+      --dark-gray: #343a40;
+      --danger-color: #dc3545;
+      --danger-hover-color: #c82333;
+      --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+      --card-hover-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--light-gray);
+      color: var(--dark-gray);
+      line-height: 1.6;
+      display: flex;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      background-color: #ffffff;
+      padding: 2rem 3rem;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      text-align: center;
+    }
+
+    h1 {
+      margin-bottom: 0.5rem;
+      color: #000;
+    }
+
+    p {
+      margin-bottom: 2rem;
+      color: #6c757d;
+      font-size: 1.1rem;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--dark-gray);
+      background-color: #fff;
+      border: 1px solid var(--medium-gray);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease-in-out;
+    }
+
+    .button:hover {
+      background-color: var(--light-gray);
+      border-color: #adb5bd;
+      transform: translateY(-2px);
+      box-shadow: var(--card-shadow);
+    }
+
+    .button.primary {
+      background-color: var(--primary-color);
+      color: #fff;
+      border-color: var(--primary-color);
+    }
+
+    .button.primary:hover {
+      background-color: var(--primary-hover-color);
+      border-color: var(--primary-hover-color);
+    }
+
+    .button:disabled {
+      background-color: var(--medium-gray);
+      color: #6c757d;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+      border-color: var(--medium-gray);
+    }
+
+    #image-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1.5rem;
+      margin-top: 2rem;
+    }
+
+    .image-card {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--card-shadow);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      cursor: grab;
+    }
+
+    .image-card:hover {
+      transform: translateY(-5px) scale(1.03);
+      box-shadow: var(--card-hover-shadow);
+    }
+
+    .preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.6);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 1rem;
+      opacity: 0;
+      transition: opacity 0.3s ease-in-out;
+    }
+
+    .image-card:hover .overlay {
+      opacity: 1;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.8);
+      border: none;
+      border-radius: 50%;
+      width: 44px;
+      height: 44px;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: var(--dark-gray);
+      transition: background-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      background-color: #fff;
+      transform: scale(1.1);
+    }
+
+    .icon-btn.delete-btn:hover {
+      color: var(--danger-color);
+    }
+
+    .icon-btn.replace-btn:hover {
+      color: var(--primary-color);
+    }
+
+    .feather {
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <h1>Images to PDF Converter</h1>
+    <p>Upload your images, reorder them if you like, and download them as a high-quality PDF.</p>
+
+    <div class="controls">
+      <label for="file-input" class="button">
+        Upload Images
+      </label>
+      <input type="file" id="file-input" accept="image/jpeg, image/png, image/webp" multiple hidden>
+
+      <button id="add-more-btn" class="button" style="display: none;">Add More</button>
+      <button id="download-pdf-btn" class="button primary" style="display: none;">Download as PDF</button>
+    </div>
+
+    <input type="file" id="replace-file-input" accept="image/jpeg, image/png, image/webp" hidden>
+    <div id="image-preview-grid"></div>
+  </main>
+
+  <template id="image-card-template">
+    <div class="image-card">
+      <img src="" alt="Image preview" class="preview-img">
+      <div class="overlay">
+        <button class="icon-btn replace-btn" title="Replace Image">🔄</button>
+        <button class="icon-btn delete-btn" title="Delete Image">❌</button>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const { jsPDF } = window.jspdf;
+      const fileInput = document.getElementById('file-input');
+      const addMoreBtn = document.getElementById('add-more-btn');
+      const downloadPdfBtn = document.getElementById('download-pdf-btn');
+      const imagePreviewGrid = document.getElementById('image-preview-grid');
+      const imageCardTemplate = document.getElementById('image-card-template');
+      const replaceFileInput = document.getElementById('replace-file-input');
+
+      let uploadedFiles = [];
+      let fileIdCounter = 0;
+
+      fileInput.addEventListener('change', handleFileSelect);
+      addMoreBtn.addEventListener('click', () => fileInput.click());
+      downloadPdfBtn.addEventListener('click', generatePdf);
+
+      imagePreviewGrid.addEventListener('click', (e) => {
+        if (e.target.closest('.delete-btn')) handleDelete(e.target.closest('.image-card'));
+        else if (e.target.closest('.replace-btn')) handleReplace(e.target.closest('.image-card'));
+      });
+
+      function handleFileSelect(e) {
+        const files = Array.from(e.target.files);
+        if (files.length === 0) return;
+
+        files.forEach(file => {
+          if (!file.type.startsWith('image/')) return;
+          const fileId = fileIdCounter++;
+          uploadedFiles.push({ id: fileId, file });
+          createImageCard({ id: fileId, file });
+        });
+
+        e.target.value = null;
+        updateUI();
+      }
+
+      function createImageCard({ id, file }) {
+        const cardClone = imageCardTemplate.content.cloneNode(true);
+        const cardElement = cardClone.querySelector('.image-card');
+        const imgElement = cardClone.querySelector('.preview-img');
+        cardElement.dataset.id = id;
+
+        const reader = new FileReader();
+        reader.onload = (e) => (imgElement.src = e.target.result);
+        reader.readAsDataURL(file);
+
+        imagePreviewGrid.appendChild(cardElement);
+      }
+
+      function handleDelete(cardElement) {
+        const idToDelete = parseInt(cardElement.dataset.id);
+        cardElement.remove();
+        uploadedFiles = uploadedFiles.filter(f => f.id !== idToDelete);
+        updateUI();
+      }
+
+      function handleReplace(cardElement) {
+        replaceFileInput.dataset.replaceId = cardElement.dataset.id;
+        replaceFileInput.click();
+      }
+
+      replaceFileInput.addEventListener('change', (e) => {
+        const newFile = e.target.files[0];
+        if (!newFile) return;
+
+        const idToReplace = parseInt(replaceFileInput.dataset.replaceId);
+        const fileIndex = uploadedFiles.findIndex(f => f.id === idToReplace);
+        const cardElement = imagePreviewGrid.querySelector(`.image-card[data-id='${idToReplace}']`);
+
+        if (fileIndex !== -1 && cardElement) {
+          uploadedFiles[fileIndex].file = newFile;
+          const imgElement = cardElement.querySelector('.preview-img');
+          const reader = new FileReader();
+          reader.onload = (event) => (imgElement.src = event.target.result);
+          reader.readAsDataURL(newFile);
+        }
+
+        e.target.value = null;
+        delete replaceFileInput.dataset.replaceId;
+      });
+
+      function updateUI() {
+        if (uploadedFiles.length > 0) {
+          addMoreBtn.style.display = 'inline-flex';
+          downloadPdfBtn.style.display = 'inline-flex';
+        } else {
+          addMoreBtn.style.display = 'none';
+          downloadPdfBtn.style.display = 'none';
+        }
+      }
+
+      async function generatePdf() {
+        if (uploadedFiles.length === 0) {
+          alert("Please upload at least one image.");
+          return;
+        }
+
+        downloadPdfBtn.disabled = true;
+        downloadPdfBtn.textContent = 'Generating...';
+
+        try {
+          const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+          const a4Width = 210, a4Height = 297, margin = 10;
+          const maxWidth = a4Width - margin * 2, maxHeight = a4Height - margin * 2;
+
+          for (let i = 0; i < uploadedFiles.length; i++) {
+            const { file } = uploadedFiles[i];
+            if (i > 0) doc.addPage();
+
+            const imageData = await readFileAsDataURL(file);
+            const imgProps = await getImageProperties(imageData);
+            const ratio = Math.min(maxWidth / imgProps.width, maxHeight / imgProps.height);
+            const scaledWidth = imgProps.width * ratio;
+            const scaledHeight = imgProps.height * ratio;
+            const x = (a4Width - scaledWidth) / 2;
+            const y = (a4Height - scaledHeight) / 2;
+
+            doc.addImage(imageData, 'JPEG', x, y, scaledWidth, scaledHeight);
+          }
+          doc.save('images-to-pdf.pdf');
+        } catch (error) {
+          console.error("Error generating PDF:", error);
+          alert("An error occurred while generating the PDF. Please try again.");
+        } finally {
+          downloadPdfBtn.disabled = false;
+          downloadPdfBtn.textContent = 'Download as PDF';
+        }
+      }
+
+      function readFileAsDataURL(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function getImageProperties(imageDataUrl) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+          img.onerror = reject;
+          img.src = imageDataUrl;
+        });
+      }
+    });
+  </script>
+</body>
+</html>
